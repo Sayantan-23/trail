@@ -1,11 +1,10 @@
 ---
-id: t-6e8018
 title: Dashboard: read-only local page for all projects
-status: todo
+status: blocked
 created: 2026-12-28T15:46:34.654Z
-updated: 2026-12-28T15:46:34.654Z
-milestone: m-10e297
-needs: [t-24315e]
+updated: 2026-12-28T17:41:31.688Z
+needs: [parallel-runs]
+reason: on hold until it is redesigned
 ---
 
 All projects, board, worktrees and live runs, with live updates. Binds to 127.0.0.1 only

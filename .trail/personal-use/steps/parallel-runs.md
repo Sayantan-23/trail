@@ -1,11 +1,10 @@
 ---
-id: t-24315e
 title: Runs: parallel agents in waves, with merging, checks and resume
-status: todo
+status: blocked
 created: 2026-12-28T15:46:34.618Z
-updated: 2026-12-28T15:46:34.618Z
-milestone: m-10e297
-needs: [t-47ccd3]
+updated: 2026-12-28T17:41:31.652Z
+needs: [worktree-view]
+reason: on hold until it is redesigned
 ---
 
 - Group tasks into waves using `needs`. Tasks whose `files` overlap never share a wave.

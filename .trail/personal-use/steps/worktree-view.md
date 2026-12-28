@@ -1,11 +1,9 @@
 ---
-id: t-47ccd3
 title: Worktrees: one combined view on the command line
 status: done
 created: 2026-12-28T15:46:34.581Z
 updated: 2026-12-28T16:05:12.458Z
-milestone: m-10e297
-needs: [t-dfbf36]
+needs: [core-commands]
 ---
 
 - Find worktrees with `git worktree list --porcelain` and read `.trail/` in each.
