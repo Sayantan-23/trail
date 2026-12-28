@@ -1,15 +1,15 @@
 ---
 title: Every command uses the new layout and readable names
-status: doing
+status: done
 created: 2026-12-28T17:41:31.337Z
-updated: 2026-12-28T17:41:31.767Z
+updated: 2026-12-28T18:11:16.006Z
 files: [src/store.ts, src/cli.ts, src/worktrees.ts, tests/trail.test.ts]
 ---
 
 Layout: `project.md`, `choices/`, and `<goal>/` holding `goal.md`, `steps/` and `choices/`.
 The file name is the id. Move trail's own records over with a one-off script.
 
-Built and tested, not committed yet. Close this step after the commit.
+Built in commit dea72a3.
 
 - Commands: `trail new goal|step|choice`, `trail set <name>`; `goal=` moves a step or choice.
 - Names are unique across the whole project, so `needs` works between goals.
