@@ -87,3 +87,38 @@ test('running init again keeps edited skills', (t) => {
   assert.match(run('init').out, /kept your/)
   assert.equal(readFileSync(skill, 'utf8'), 'mine')
 })
+
+test('worktrees shows git state and every version of a task', (t) => {
+  const { dir, run, add } = project(t)
+  const git = (...args: string[]) => {
+    const { status, stderr } = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8' })
+    assert.equal(status, 0, stderr)
+  }
+  const shared = add('task', 'Shared')
+  const split = add('task', 'Split')
+  writeFileSync(join(dir, '.gitignore'), 'trees\n')
+  git('init', '-q', '-b', 'main')
+  assert.match(run('worktrees').out, /main {2}\d+ uncommitted/, 'works before the first commit')
+  git('add', '.')
+  git('commit', '-qm', 'one')
+  for (const name of ['feat', 'idle', 'gone', 'held']) git('worktree', 'add', '-q', '-b', name, `trees/${name}`)
+  git('worktree', 'lock', 'trees/held')
+  rmSync(join(dir, 'trees/gone'), { recursive: true })
+
+  const feat = join(dir, 'trees/feat')
+  const copy = split.path.replace(dir, feat)
+  writeFileSync(copy, readFileSync(copy, 'utf8').replace('status: todo', 'status: doing'))
+  git('-C', feat, 'commit', '-qam', 'two')
+  writeFileSync(join(feat, 'new.txt'), '')
+  git('commit', '-q', '--allow-empty', '-m', 'three')
+
+  const { status, out } = run('worktrees')
+  assert.equal(status, 0, out)
+  assert.match(out, /^main {2}clean\n/m)
+  assert.match(out, /^feat {2}1 behind, 1 ahead, 1 uncommitted\n/m)
+  assert.match(out, /^idle {2}1 behind, clean, looks safe to remove\n/m)
+  assert.match(out, /^gone {2}1 behind, folder is missing\n/m)
+  assert.match(out, /^held {2}1 behind, clean\n/m)
+  assert.match(out, new RegExp(`todo +${shared.id} {2}Shared {2}\\[main, feat, held, idle\\]`))
+  assert.match(out, new RegExp(`${split.id} differs in status:\n +todo .*\\[main, held, idle\\]\n +doing .*\\[feat\\]`))
+})

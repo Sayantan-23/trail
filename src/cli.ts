@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, join, relative } from 'node:path'
 import { parseArgs } from 'node:util'
 import { asList, check, findRoot, kindNames, kinds, load, newId, parseValue, save, type Item, type Kind } from './store.ts'
+import { readWorktrees } from './worktrees.ts'
 
 const help = `trail: tracks what agents plan, do and decide, as Markdown in the repo
 
@@ -10,6 +11,7 @@ const help = `trail: tracks what agents plan, do and decide, as Markdown in the 
   trail new <kind> <title> [k=v]   create a ${kindNames.join(', ')}; prints id and path
   trail set <id> <k=v>...          change fields, e.g. status=doing; k= clears one
   trail list [--all]               open work by milestone; --all adds finished work
+  trail worktrees [--all]          tasks across all git worktrees, and where they disagree
   trail check                      report broken files; exits 1 if there are any
 
 Task fields: milestone, needs, files, reason. Lists are comma separated.
@@ -88,10 +90,11 @@ function update(id: string | undefined, pairs: string[]): void {
   console.log(`${id}  ${item.fields.status}  ${item.fields.title}`)
 }
 
+const finished = (item: Item) => ['done', 'dropped'].includes(String(item.fields.status))
+const byAge = (a: Item, b: Item) => String(a.fields.created).localeCompare(String(b.fields.created))
+
 function list(all: boolean): void {
   const items = load(findRoot())
-  const finished = (item: Item) => ['done', 'dropped'].includes(String(item.fields.status))
-  const byAge = (a: Item, b: Item) => String(a.fields.created).localeCompare(String(b.fields.created))
   const tasks = items.filter((item) => item.kind === 'task').sort(byAge)
   const milestones = items.filter((item) => item.kind === 'milestone').sort(byAge)
   const known = new Set(milestones.map((item) => item.fields.id))
@@ -115,6 +118,38 @@ function list(all: boolean): void {
   if (broken) console.log(`\n${broken} problem(s) found. Run \`trail check\`.`)
 }
 
+function worktrees(all: boolean): void {
+  const trees = readWorktrees(findRoot())
+  for (const tree of trees) {
+    const facts = tree.missing ? ['folder is missing'] : [tree.changed ? `${tree.changed} uncommitted` : 'clean']
+    if (tree.ahead) facts.unshift(`${tree.ahead} ahead`)
+    if (tree.behind) facts.unshift(`${tree.behind} behind`)
+    if (tree.removable) facts.push(`looks safe to remove${tree.ignored ? ' (has ignored files, which would go too)' : ''}`)
+    const broken = check(tree.items).length
+    if (broken) facts.push(`${broken} problem(s), run \`trail check\` there`)
+    console.log(`${tree.label}  ${facts.join(', ')}\n  ${tree.path}`)
+  }
+
+  const copies = trees.flatMap((tree) => tree.items.filter((item) => item.kind === 'task' && item.fields.id).map((item) => ({ item, label: tree.label })))
+    .sort((a, b) => byAge(a.item, b.item))
+  // `updated` alone is not a disagreement.
+  const parts = (item: Item): Record<string, unknown> => ({ ...item.fields, updated: '', notes: item.body })
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+  console.log('\nTasks')
+  for (const [id, group] of Map.groupBy(copies, (copy) => String(copy.item.fields.id))) {
+    const keys = [...new Set(group.flatMap((copy) => Object.keys(parts(copy.item))))]
+    const differing = keys.filter((key) => group.some((copy) => !same(parts(copy.item)[key], parts(group[0].item)[key])))
+    const versions = Map.groupBy(group, (copy) => JSON.stringify(differing.map((key) => parts(copy.item)[key] ?? null)))
+    if (!all && !differing.length && finished(group[0].item)) continue
+    if (differing.length) console.log(`  ${id} differs in ${differing.join(', ')}:`)
+    for (const version of versions.values()) {
+      const { item } = version[0]
+      const labels = version.map((copy) => copy.label)
+      console.log(`  ${differing.length ? '  ' : ''}${String(item.fields.status).padEnd(8)}${id}  ${item.fields.title}  [${labels.join(', ')}]`)
+    }
+  }
+}
+
 function report(): void {
   const root = findRoot()
   const items = load(root)
@@ -132,6 +167,7 @@ try {
   else if (command === 'new') create(first, rest[0], rest.slice(1))
   else if (command === 'set') update(first, rest)
   else if (command === 'list') list(values.all ?? false)
+  else if (command === 'worktrees') worktrees(values.all ?? false)
   else if (command === 'check') report()
   else throw new Error(`Unknown command "${command}". Run \`trail\` for help.`)
 } catch (error) {
